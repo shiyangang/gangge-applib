@@ -766,7 +766,7 @@
       '<div class="menu-item" data-act="editAnn"><div class="ic">📢</div>编辑公告</div>' +
       '<div class="menu-item" data-act="editQQ"><div class="ic">💬</div>客服联系方式</div>' +
       '<div class="menu-item" data-act="lines"><div class="ic">🧭</div>线路管理</div>' +
-      '<div class="menu-item" data-act="banner"><div class="ic">🖼️</div>更换首页横幅</div></div>';
+      '<div class="menu-item" data-act="banner"><div class="ic">🖼️</div>轮播图管理</div></div>';
     html += '<div class="sec">数据</div><div class="list" style="margin-top:0">' +
       '<div class="menu-item" data-act="backup"><div class="ic">📤</div>导出备份</div>' +
       '<div class="menu-item" data-act="restore"><div class="ic">📥</div>导入备份</div>' +
@@ -779,7 +779,7 @@
   }
   function viewHelp() {
     var html = appbar('使用说明', false) + '<main>';
-    html += '<div class="card"><h4>框架</h4><p>顶部标题栏（右侧 ⋮ 菜单）→ 横幅 → 横向分类标签 → 内容列表。点条目进详情，点右侧圆形按钮直接下载。</p></div>';
+    html += '<div class="card"><h4>框架</h4><p>顶部标题栏（右侧 ⋮ 菜单）→ 轮播图 → 横向分类标签 → 内容列表。点条目进详情，点右侧圆形按钮直接下载。</p></div>';
     html += '<div class="card"><h4>分类</h4><p>点标签末尾「＋」新建；长按标签可上传、编辑、删除。删除分类会连同文件一起删除。</p></div>';
     html += '<div class="card"><h4>上传与删除</h4><p>进入分类后点「上传文件到本分类」可多选；长按条目或进详情可删除、重命名。</p></div>';
     html += '<div class="card"><h4>安装 APK</h4><p>在分类列表点 APK 右侧按钮会直接下载并调起安装；详情页可选择「仅下载」。首次安装需在系统设置中允许本应用安装未知应用。</p></div>';

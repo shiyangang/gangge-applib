@@ -24,7 +24,7 @@
     backupUrl: ''
   };
   var fileMetas = [], records = [], activeTab = '', route = { name: 'home' };
-  var db = null, urlCache = new Map(), bannerUrl = '';
+  var db = null, urlCache = new Map(), bannerUrls = [], carouselTimer = null;
 
   /* ---------- 工具 ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -321,25 +321,70 @@
     toast('正在保存 ' + files.length + ' 个文件…');
     chain.then(loadAll).then(function () { toast('已添加 ' + ok + ' 个' + (fail ? '，失败 ' + fail : '')); haptic(); render(); });
   }
-  function pickBanner() {
-    var inp = document.createElement('input');
-    inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';
-    document.body.appendChild(inp);
-    inp.onchange = function () {
-      var f = inp.files && inp.files[0]; document.body.removeChild(inp); if (!f) return;
-      putBanner(f).then(function () { toast('横幅已更新'); render(); });
-    };
-    inp.click();
+  function pickBanner() { manageBanners(); }
+  function manageBanners() {
+    var items = (settings.banners || []).map(function (k, i) {
+      var u = bannerUrls[i] || '';
+      return '<div class="bn-item"><div class="bn-thumb"' + (u ? ' style="background-image:url(' + u + ')"' : '') + '></div>' +
+        '<span>轮播图 ' + (i + 1) + '</span>' +
+        '<button class="bn-del" data-bn-del="' + esc(k) + '">移除</button></div>';
+    }).join('');
+    openSheet('<h3>轮播图管理</h3><div class="hint">添加的图片会在首页自动轮播</div>' +
+      '<div class="bn-list">' + (items || '<div class="empty" style="padding:20px 0">还没有轮播图，点下方添加</div>') + '</div>' +
+      '<div class="actions"><button class="btn ghost" data-x="c">关闭</button><button class="btn" data-x="add">＋ 添加图片</button></div>',
+      function (root) {
+        $('[data-x="c"]', root).onclick = closeSheet;
+        $('[data-x="add"]', root).onclick = function () {
+          var inp = document.createElement('input');
+          inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true; inp.style.display = 'none';
+          document.body.appendChild(inp);
+          inp.onchange = function () {
+            var fs = inp.files ? Array.prototype.slice.call(inp.files) : [];
+            document.body.removeChild(inp);
+            if (!fs.length) return;
+            var chain = Promise.resolve();
+            fs.forEach(function (f) { chain = chain.then(function () { return addBanner(f); }); });
+            chain.then(function () { toast('已添加 ' + fs.length + ' 张'); render(); manageBanners(); });
+          };
+          inp.click();
+        };
+        Array.prototype.forEach.call(root.querySelectorAll('[data-bn-del]'), function (btn) {
+          btn.onclick = function () {
+            var k = btn.getAttribute('data-bn-del');
+            removeBanner(k).then(function () { render(); manageBanners(); });
+          };
+        });
+      });
   }
-  function putBanner(blob) {
-    if (bannerUrl) { URL.revokeObjectURL(bannerUrl); bannerUrl = ''; }
+  function addBanner(blob) {
+    var key = 'bn_' + uid();
     var t = db.transaction('blobs', 'readwrite');
-    t.objectStore('blobs').put({ id: '__banner', blob: blob });
-    return txDone(t);
+    t.objectStore('blobs').put({ id: key, blob: blob });
+    return txDone(t).then(function () {
+      settings.banners = settings.banners || [];
+      settings.banners.push(key);
+      saveSettings();
+      return loadBanners();
+    });
   }
-  function loadBanner() {
-    return getBlob('__banner').then(function (b) {
-      bannerUrl = b ? URL.createObjectURL(b) : '';
+  function removeBanner(key) {
+    var t = db.transaction('blobs', 'readwrite');
+    t.objectStore('blobs').delete(key);
+    return txDone(t).then(function () {
+      settings.banners = (settings.banners || []).filter(function (k) { return k !== key; });
+      saveSettings();
+      return loadBanners();
+    });
+  }
+  function loadBanners() {
+    var keys = settings.banners && settings.banners.length ? settings.banners.slice() : [];
+    return Promise.all(keys.map(function (k) { return getBlob(k); })).then(function (blobs) {
+      bannerUrls.forEach(function (u) { if (u) URL.revokeObjectURL(u); });
+      bannerUrls = [];
+      blobs.forEach(function (b) { if (b) bannerUrls.push(URL.createObjectURL(b)); });
+      if (!bannerUrls.length) {
+        return getBlob('__banner').then(function (old) { if (old) return addBanner(old); });
+      }
     });
   }
 
@@ -416,17 +461,32 @@
   function closePreview() { var m = $('#previewMask'); m.classList.remove('on'); m.innerHTML = ''; }
 
   /* ---------- 菜单 ---------- */
+  function shareApp() {
+    var lines = getLines();
+    var link = (lines && lines[0] && lines[0].url) ? lines[0].url : 'https://shiyangang.github.io/gangge-applib/';
+    var text = '刚哥应用库\n装下所有好用的应用与资料\n' + link;
+    try {
+      if (window.PA && typeof window.PA.shareApp === 'function') { window.PA.shareApp(text); return; }
+      if (window.PAHost && typeof window.PAHost.shareApp === 'function') { window.PAHost.shareApp(text); return; }
+    } catch (e) {}
+    try {
+      var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove(); toast('已复制分享文案，去QQ/微信粘贴发送');
+    } catch (err) { toast('分享失败，请手动复制：' + link); }
+  }
   function mainMenu() {
     openSheet('<h3>菜单</h3><div class="hint">刚哥应用库 · 本地收纳</div>' +
+      '<div class="menu-item" data-a="share"><div class="ic">↗️</div>分享软件到QQ/微信</div>' +
       '<div class="menu-item" data-a="records"><div class="ic">🕘</div>下载记录</div>' +
       '<div class="menu-item" data-a="notice"><div class="ic">📢</div>公告与客服</div>' +
       '<div class="menu-item" data-a="cats"><div class="ic">🗂️</div>分类管理</div>' +
-      '<div class="menu-item" data-a="banner"><div class="ic">🖼️</div>更换首页横幅</div>' +
+      '<div class="menu-item" data-a="banner"><div class="ic">🖼️</div>轮播图管理</div>' +
       '<div class="menu-item" data-a="settings"><div class="ic">⚙️</div>设置</div>' +
       '<div class="menu-item" data-a="help"><div class="ic">📖</div>使用说明</div>', function (root) {
       root.onclick = function (e) {
         var it = e.target.closest('[data-a]'); if (!it) return;
         var a = it.getAttribute('data-a'); closeSheet();
+        if (a === 'share') shareApp();
         if (a === 'records') location.hash = '#/records';
         if (a === 'notice') location.hash = '#/notice';
         if (a === 'cats') location.hash = '#/cats';
@@ -524,10 +584,10 @@
   function viewHome() {
     if (!activeTab || !catById(activeTab)) { var s = sortedCats(); activeTab = s.length ? s[0].id : ''; }
     var html = appbar('刚哥应用库', true) + '<main>';
-    html += '<div class="banner" data-act="bannerClick">' +
-      (bannerUrl ? '<img src="' + bannerUrl + '">' : '<div class="ph"><div class="b1">SOFTWARE  POCKET</div><div class="b2">刚哥应用库</div>' +
-        '<div class="b3">装下所有好用的应用与资料</div></div>') +
-      '<span class="tag">点击查看公告</span></div>';
+    var slides = bannerSlides();
+    var dots = slides.map(function (_, i) { return '<i class="' + (i === 0 ? 'on' : '') + '"></i>'; }).join('');
+    html += '<div class="carousel" data-act="bannerClick"><div class="carousel-track" id="ctrack">' + slides.join('') + '</div>' +
+      '<div class="carousel-dots" id="ldots">' + dots + '</div></div>';
     html += '<div class="tabs-wrap"><div class="tabs">' +
       sortedCats().map(function (c) {
         return '<div class="tab ' + (c.id === activeTab ? 'on' : '') + '" data-tab="' + c.id + '">' + esc(c.name) + '</div>';
@@ -535,12 +595,62 @@
 
     var list = activeTab ? filesOf(activeTab) : [];
     if (!list.length) {
-      html += '<div class="empty"><div class="big">📦</div>这个分类还没有内容<br>长按顶部标签可上传文件</div>';
+      html += '<div class="empty"><div class="big">📦</div>这个分类还没有内容<br>长按顶部标签可上传文件或发布图文</div>';
     } else {
-      html += '<div class="list">' + list.map(fileRow).join('') + '</div>';
+      html += '<div class="list">' + list.map(function (m) { return m.kind === 'post' ? postCard(m) : fileRow(m); }).join('') + '</div>';
     }
     html += '</main>';
     return html;
+  }
+  function bannerSlides() {
+    var slides = [];
+    bannerUrls.forEach(function (u) { slides.push('<div class="slide"><img src="' + u + '" alt=""></div>'); });
+    if (!slides.length) {
+      slides.push('<div class="slide ph1"><div class="ph"><div class="b1">SOFTWARE POCKET</div><div class="b2">刚哥应用库</div><div class="b3">装下所有好用的应用与资料</div></div></div>');
+      slides.push('<div class="slide ph2"><div class="ph"><div class="b1">SOFTWARE GUIDE</div><div class="b2">软件使用指南</div><div class="b3">点击查看图文教程与最新公告</div></div></div>');
+    }
+    return slides;
+  }
+  function postCard(m) {
+    var cover = m.coverId ? (urlCache.get(m.coverId) || '') : '';
+    var body = esc(m.body || '').replace(/\n/g, '<br>');
+    return '<div class="post-card" data-file="' + m.id + '">' +
+      (cover ? '<div class="post-cover"><img src="' + cover + '" alt=""></div>' : '') +
+      '<div class="post-body">' +
+      '<div class="post-title">' + esc(m.title || '未命名图文') + '</div>' +
+      (body ? '<div class="post-text">' + body + '</div>' : '') +
+      '<div class="post-meta">' + relTime(m.addedAt) + '</div>' +
+      '</div></div>';
+  }
+  function stopCarousel() {
+    if (carouselTimer) { clearInterval(carouselTimer); carouselTimer = null; }
+  }
+  function startCarousel() {
+    stopCarousel();
+    var track = $('#ctrack');
+    if (!track) return;
+    var slides = track.children.length;
+    if (slides <= 1) return;
+    var dots = $('#ldots');
+    var idx = 0, touchX = 0;
+    function go(i) {
+      idx = (i + slides) % slides;
+      track.style.transform = 'translateX(' + (-idx * 100) + '%)';
+      if (dots) Array.prototype.forEach.call(dots.children, function (d, di) { d.className = (di === idx ? 'on' : ''); });
+    }
+    if (dots) {
+      Array.prototype.forEach.call(dots.children, function (d, di) {
+        d.onclick = function (ev) { ev.stopPropagation(); go(di); arm(); };
+      });
+    }
+    track.addEventListener('touchstart', function (e) { touchX = e.touches[0].clientX; stopCarousel(); }, { passive: true });
+    track.addEventListener('touchend', function (e) {
+      var dx = e.changedTouches[0].clientX - touchX;
+      if (Math.abs(dx) > 30) go(idx + (dx < 0 ? 1 : -1));
+      arm();
+    }, { passive: true });
+    function arm() { stopCarousel(); carouselTimer = setInterval(function () { go(idx + 1); }, 4000); }
+    arm();
   }
   function fileRow(m) {
     if (m.kind === 'post') {
@@ -693,6 +803,7 @@
   }
   function render() {
     if (!splashDone) return;
+    stopCarousel();
     route = parse();
     var html;
     if (route.name === 'cat') html = viewCat(route.id);
@@ -816,6 +927,7 @@
     app.addEventListener('click', function (e) {
       if (lp) { lp = false; e.preventDefault(); e.stopPropagation(); }
     }, true);
+    startCarousel();
   }
 
   /* ---------- 备份 ---------- */
@@ -1080,7 +1192,7 @@
     window.addEventListener('hashchange', render);
     $('#sheetMask').addEventListener('click', function (e) { if (e.target.id === 'sheetMask') closeSheet(); });
     showSplash();
-    openDB().then(function () { return Promise.all([loadAll(), loadBanner()]); }).then(function () {
+    openDB().then(function () { return Promise.all([loadAll(), loadBanners()]); }).then(function () {
       if (splashDone && linesDone) render();
     }).catch(function (err) {
       if (splashDone && linesDone) render();

@@ -12,6 +12,7 @@
     { n: 3, title: '3号线路', url: 'https://37o49ssx6iq3606awe8.traesite.cn' },
     { n: 4, title: '4号线路', url: 'https://37o49u270s51lgfoz8e.traesite.cn' }
   ];
+  var BACKUP_URL = 'https://shiyangang.github.io/gangge-applib/';
 
   var cats = [];
   var settings = {
@@ -60,11 +61,13 @@
   /* ---------- 设置/数据 ---------- */
   function loadSettings() {
     try { var r = localStorage.getItem(SET_KEY); if (r) settings = Object.assign(settings, JSON.parse(r) || {}); } catch (e) {}
-    if (settings.linesVersion !== 2) {
-      settings.lines = DEFAULT_LINES.map(function (l) { return { n: l.n, title: l.title, url: l.url }; });
+    if (settings.linesVersion !== 3) {
+      if (!settings.lines || !settings.lines.length) {
+        settings.lines = DEFAULT_LINES.map(function (l) { return { n: l.n, title: l.title, url: l.url }; });
+      }
       settings.backupTitle = '备用线路';
-      settings.backupUrl = DEFAULT_LINES[0].url;
-      settings.linesVersion = 2;
+      settings.backupUrl = BACKUP_URL;
+      settings.linesVersion = 3;
       saveSettings();
     }
   }

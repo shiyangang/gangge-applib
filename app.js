@@ -662,7 +662,7 @@
       '<div class="menu-item" data-act="restore"><div class="ic">📥</div>导入备份</div>' +
       '<div class="menu-item danger" data-act="clear"><div class="ic">🗑️</div>清空全部数据</div></div>';
     html += '<div class="sec">关于</div><div class="list" style="margin-top:0">' +
-      '<div class="srow"><div>版本</div><span style="color:var(--muted)">1.0.0</span></div>' +
+      '<div class="srow"><div>版本</div><span style="color:var(--muted)">1.1.0</span></div>' +
       '<div class="srow"><div>存储</div><span style="color:var(--muted)">' + fileMetas.length + ' 个文件 · ' + fmtBytes(totalSize()) + '</span></div></div>';
     html += '<div style="height:80px"></div></main>';
     return html;
@@ -929,7 +929,7 @@
       '<div class="backup" data-line="backup">以上线路都打不开？点我使用备用线路' +
       '<div style="font-size:11px;margin-top:4px;opacity:.75">' +
       esc(settings.backupUrl ? hostOf(settings.backupUrl) : '未配置，点击设置') + '</div></div>' +
-      '<div class="lines-foot">刚哥应用库 · v1.0.0</div></main>';
+      '<div class="lines-foot">刚哥应用库 · v1.1.0</div></main>';
     return html;
   }
   function renderLines() { $('#app').innerHTML = viewLines(); bind(); }
@@ -1028,29 +1028,25 @@
 
   function splashHtml() {
     return '<div class="splash">' +
+      '<img class="bg" src="splash.jpg" alt="">' +
       '<div class="skip" id="cd">5s</div>' +
-      '<div class="blob" style="width:230px;height:230px;left:-70px;top:6%"></div>' +
-      '<div class="blob" style="width:170px;height:170px;right:-50px;bottom:16%"></div>' +
-      '<div class="logo"><svg viewBox="0 0 100 100">' +
-      '<rect x="12" y="12" width="34" height="34" rx="10" fill="rgba(255,255,255,.62)"/>' +
-      '<rect x="54" y="12" width="34" height="34" rx="10" fill="#fff"/>' +
-      '<rect x="12" y="54" width="34" height="34" rx="10" fill="#fff"/>' +
-      '<rect x="54" y="54" width="34" height="34" rx="10" fill="#fff"/>' +
-      '<circle cx="71" cy="71" r="5" fill="#5b57f5"/></svg></div>' +
-      '<div class="name">刚哥应用库</div>' +
-      '<div class="slogan">装下所有好用的应用与资料</div>' +
-      '<div class="bar"><i></i></div>' +
-      '<div class="ver">v1.0.0 · 本地离线</div></div>';
+      '<div class="ver">v1.1.0 · 本地离线</div></div>';
   }
 
   function showSplash() {
+    // 网页副本（经线路在内置浏览器打开，无 PA 桥）：不显示开屏倒计时，直接进内容
+    if (!window.PA) {
+      splashDone = true;
+      linesDone = true;
+      render();
+      return;
+    }
     splashDone = false; splashLeft = 5;
     $('#app').innerHTML = splashHtml();
     var finish = function () {
       if (splashDone) return;
       splashDone = true;
       if (splashTimer) { clearInterval(splashTimer); splashTimer = null; }
-      if (!window.PA) linesDone = true; // 网页版直接进入，避免线路页自我嵌套
       if (linesDone) render(); else renderLines();
     };
     splashTimer = setInterval(function () {
@@ -1094,3 +1090,4 @@
   document.addEventListener('DOMContentLoaded', init);
   if (document.readyState === 'interactive' || document.readyState === 'complete') init();
 })();
+
